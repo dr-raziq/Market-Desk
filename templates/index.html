@@ -1,789 +1,235 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-
-  <title>Forex Dashboard</title>
-
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      padding: 24px;
-      background: #1B1D1F;
-      color: #E8E6E1;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
-    }
-
-    .container {
-      max-width: 1000px;
-      margin: 0 auto;
-    }
-
-    /* Header */
-    .header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 12px;
-
-      border-bottom: 1px solid #3A3E42;
-      padding-bottom: 16px;
-      margin-bottom: 16px;
-    }
-
-    select {
-      background: #232629;
-      color: #E8E6E1;
-      border: 1px solid #3A3E42;
-      border-radius: 4px;
-      padding: 8px 10px;
-      font-size: 14px;
-    }
-
-    .price {
-      font-family: ui-monospace, Menlo, Consolas, monospace;
-      font-size: 30px;
-      font-weight: 700;
-      color: #D9A441;
-
-      background: #101214;
-      border: 1px solid #3A3E42;
-      border-radius: 6px;
-
-      padding: 4px 14px;
-    }
-
-    /* Error message */
-    .error {
-      background: rgba(181, 73, 60, 0.15);
-      border: 1px solid #B5493C;
-      color: #E8B4AC;
-      border-radius: 6px;
-
-      padding: 10px 12px;
-      font-size: 13px;
-
-      margin-bottom: 16px;
-    }
-
-    /* Signal banner */
-    .banner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 16px;
-
-      background: #232629;
-      border: 1px solid #3A3E42;
-      border-radius: 6px;
-
-      padding: 18px 20px;
-      margin-bottom: 18px;
-    }
-
-    .banner-buy {
-      border-left: 5px solid #5C8A66;
-    }
-
-    .banner-sell {
-      border-left: 5px solid #B5493C;
-    }
-
-    .banner-neutral {
-      border-left: 5px solid #D9A441;
-    }
-
-    .signal {
-      font-family: ui-monospace, Menlo, Consolas, monospace;
-      font-size: 28px;
-      font-weight: 800;
-      letter-spacing: 2px;
-    }
-
-    .signal-buy {
-      color: #5C8A66;
-    }
-
-    .signal-sell {
-      color: #B5493C;
-    }
-
-    .signal-neutral {
-      color: #D9A441;
-    }
-
-    .breakdown {
-      font-size: 12.5px;
-      color: #9A9691;
-      line-height: 1.6;
-      max-width: 420px;
-    }
-
-    .targets {
-      font-size: 12.5px;
-      line-height: 1.7;
-      text-align: right;
-    }
-
-    .targets b {
-      color: #D9A441;
-      font-family: ui-monospace, monospace;
-    }
-
-    /* Main grid */
-    .grid {
-      display: grid;
-      grid-template-columns: 1.4fr 1fr;
-      gap: 16px;
-    }
-
-    @media (max-width: 760px) {
-      .grid {
-        grid-template-columns: 1fr;
-      }
-
-      .targets {
-        text-align: left;
-      }
-    }
-
-    /* Panels */
-    .panel {
-      background: #232629;
-      border: 1px solid #3A3E42;
-      border-radius: 6px;
-
-      padding: 16px;
-    }
-
-    .panel h2 {
-      margin: 0 0 12px;
-
-      font-size: 13px;
-      font-weight: 600;
-      color: #9A9691;
-    }
-
-    /* News */
-    .news-item {
-      padding: 10px 0;
-      border-bottom: 1px solid #3A3E42;
-    }
-
-    .news-item:last-child {
-      border-bottom: none;
-    }
-
-    .news-title {
-      font-size: 13px;
-      line-height: 1.4;
-      margin-bottom: 4px;
-    }
-
-    .news-meta {
-      font-size: 11px;
-      color: #9A9691;
-
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-
-    .tag {
-      padding: 1px 7px;
-      border-radius: 10px;
-      font-size: 10.5px;
-    }
-
-    .tag.bullish {
-      background: rgba(92, 138, 102, 0.25);
-      color: #9FC7A8;
-    }
-
-    .tag.bearish {
-      background: rgba(181, 73, 60, 0.25);
-      color: #E8B4AC;
-    }
-
-    .tag.neutral {
-      background: rgba(154, 150, 145, 0.2);
-      color: #9A9691;
-    }
-
-    .empty {
-      font-size: 12.5px;
-      color: #9A9691;
-      padding: 12px 0;
-    }
-
-    /* RSI */
-    .rsi-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-
-      margin-top: 10px;
-
-      font-size: 12px;
-      color: #9A9691;
-    }
-
-    .rsi-bar {
-      flex: 1;
-      height: 6px;
-
-      background: #101214;
-      border-radius: 3px;
-
-      position: relative;
-      overflow: hidden;
-    }
-
-    .rsi-fill {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-
-      width: 2px;
-      background: #D9A441;
-
-      left: 0;
-    }
-
-    /* Chart */
-    .chart-wrap {
-      height: 240px;
-      position: relative;
-    }
-
-    /* Footer */
-    .footer {
-      margin-top: 18px;
-
-      font-size: 11px;
-      color: #9A9691;
-      line-height: 1.6;
-
-      border-top: 1px solid #3A3E42;
-      padding-top: 12px;
-    }
-  </style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>MarketDesk</title>
+    <link rel="stylesheet" href="{{url_for('static',filename='style.css')}}">
 </head>
-
 <body>
+    <header class="topbar">
+        <div class="brand">
+            <span class="brand-mark">M</span> MARKET<span class="accent">DESK</span>
+            <small>WORKSTATION</small>
+        </div>
+        <div class="top-meta">
+            <span class="live-dot"></span>
+            <span id="status">READY</span>
+            <span id="clock"></span>
+            <span>{{username}}</span>
+            <form action="/logout" method="post">
+                <button class="ghost">LOG OUT</button>
+            </form>
+        </div>
+    </header>
 
-  <div class="container">
-
-    <!-- Header -->
-    <div class="header">
-
-      <form method="get">
-
-        <select name="pair" onchange="this.form.submit()">
-
-          {% for p in pairs %}
-
-          <option value="{{ p }}" {% if p == pair %}selected{% endif %}>
-            {{ p }}
-          </option>
-
-          {% endfor %}
-
-        </select>
-
-      </form>
-
-
-      {% if result %}
-
-      <div class="price">
-        {{ format_price(pair, result.price) }}
-      </div>
-
-      {% endif %}
-
+    <div class="command-row">
+        <span class="cmd-label">COMMAND</span>
+        <input id="command" placeholder="Type EURUSD, AAPL, NEWS, PORT, CAL, HELP…" autocomplete="off">
+        <button id="run-command">RUN ↵</button>
+        <span class="hint">Enter to execute · HELP for commands</span>
     </div>
 
+    <nav class="tabs">
+        <button class="tab active" data-tab="overview">OVERVIEW</button>
+        <button class="tab" data-tab="portfolio">PORTFOLIO</button>
+        <button class="tab" data-tab="watchlist">WATCHLIST & ALERTS</button>
+        <button class="tab" data-tab="calendar">ECONOMIC CALENDAR</button>
+    </nav>
 
-    <!-- Error -->
-    {% if error %}
-
-    <div class="error">
-      {{ error }}
-    </div>
-
-    {% endif %}
-
-
-    {% if result %}
-
-      <!-- Determine signal style -->
-      {% if result.composite == 'BUY' %}
-
-        {% set signal_class = 'buy' %}
-
-      {% elif result.composite == 'SELL' %}
-
-        {% set signal_class = 'sell' %}
-
-      {% else %}
-
-        {% set signal_class = 'neutral' %}
-
-      {% endif %}
-
-
-      <!-- Signal Banner -->
-      <div class="banner banner-{{ signal_class }}">
-
-        <div class="signal signal-{{ signal_class }}">
-          {{ result.composite }}
-        </div>
-
-
-        <div class="breakdown">
-
-          Technical:
-          {{ result.tech_signal }}
-
-          (SMA20
-          {{ format_price(pair, result.sma20) }}
-
-          vs SMA50
-          {{ format_price(pair, result.sma50) }},
-
-          RSI
-
-          {% if result.rsi14 is not none %}
-            {{ '%.0f'|format(result.rsi14) }}
-          {% else %}
-            -
-          {% endif %}
-
-          ).
-
-          News:
-          {{ result.news_signal }}
-
-          (
-
-          {% if result.sentiment_count %}
-
-            avg sentiment
-            {{ '%.2f'|format(result.avg_sentiment) }}
-
-            across
-            {{ result.sentiment_count }}
-            tags
-
-          {% else %}
-
-            no news loaded
-
-          {% endif %}
-
-          ).
-
-        </div>
-
-
-        <div class="targets">
-
-          20-pip buy target:
-          <b>
-            {{ format_price(pair, result.buy_target) }}
-          </b>
-
-          <br>
-
-          20-pip sell target:
-          <b>
-            {{ format_price(pair, result.sell_target) }}
-          </b>
-
-        </div>
-
-      </div>
-
-
-      <!-- Main Grid -->
-      <div class="grid">
-
-
-        <!-- Price Chart -->
-        <div class="panel">
-
-          <h2>
-            Price &middot; SMA20 &middot; SMA50
-          </h2>
-
-
-          {% if result.chart %}
-
-          <div class="chart-wrap">
-            <canvas id="priceChart"></canvas>
-          </div>
-
-          {% else %}
-
-          <div class="empty">
-            No price data.
-          </div>
-
-          {% endif %}
-
-
-          <!-- RSI -->
-          <div class="rsi-row">
-
-            <span>
-              RSI14
-            </span>
-
-
-            <div class="rsi-bar">
-
-              {% if result.rsi14 is not none %}
-
-              <div
-                id="rsiFill"
-                class="rsi-fill"
-                data-rsi="{{ result.rsi14 }}">
-              </div>
-
-              {% endif %}
-
+    <main>
+        <!-- OVERVIEW TAB -->
+        <section id="tab-overview" class="tab-content">
+            <div class="page-head">
+                <div>
+                    <div class="eyebrow">MARKETS / MULTI-ASSET</div>
+                    <h1 id="instrument-title">Market overview</h1>
+                    <p class="muted">Live provider data · technical analysis · financial headlines</p>
+                </div>
+                <div class="controls">
+                    <input id="symbol" value="EUR/USD" aria-label="Instrument symbol">
+                    <select id="interval">
+                        <option>1min</option>
+                        <option>5min</option>
+                        <option selected>15min</option>
+                        <option>30min</option>
+                        <option>1h</option>
+                        <option>4h</option>
+                        <option>1day</option>
+                    </select>
+                    <button id="load-market">LOAD</button>
+                </div>
             </div>
 
+            <div id="error" class="notice hidden"></div>
 
-            <span>
+            <section class="metrics">
+                <article class="metric hero">
+                    <div class="metric-label">LAST PRICE</div>
+                    <div class="price" id="price">—</div>
+                    <div id="change" class="change">Waiting for data</div>
+                </article>
+                <article class="metric">
+                    <div class="metric-label">SMA 20</div>
+                    <div class="metric-value" id="sma20">—</div>
+                    <div class="metric-foot">Trend</div>
+                </article>
+                <article class="metric">
+                    <div class="metric-label">SMA 50</div>
+                    <div class="metric-value" id="sma50">—</div>
+                    <div class="metric-foot">Trend</div>
+                </article>
+                <article class="metric">
+                    <div class="metric-label">RSI 14</div>
+                    <div class="metric-value" id="rsi">—</div>
+                    <div class="metric-foot">Momentum</div>
+                </article>
+                <article class="metric">
+                    <div class="metric-label">SIGNAL</div>
+                    <div class="signal" id="signal">—</div>
+                    <div class="metric-foot">Rule-based heuristic</div>
+                </article>
+            </section>
 
-              {% if result.rsi14 is not none %}
+            <div class="grid-two">
+                <article class="panel">
+                    <div class="panel-head">
+                        <div>
+                            <div class="eyebrow">PRICE / OHLC</div>
+                            <h2 id="chart-title">Price chart</h2>
+                        </div>
+                        <div class="legend">Candles · SMA20 · SMA50 · Bollinger</div>
+                    </div>
+                    <div class="chart-wrap">
+                        <canvas id="price-chart"></canvas>
+                        <div id="chart-empty" class="chart-empty">Load a supported instrument to display chart data.</div>
+                    </div>
+                    <div class="chart-foot" id="chart-foot">No market data</div>
+                    <div class="subcharts">
+                        <div>
+                            <label>MACD</label>
+                            <strong id="macd">—</strong>
+                        </div>
+                        <div>
+                            <label>MACD SIGNAL</label>
+                            <strong id="macd-signal">—</strong>
+                        </div>
+                        <div>
+                            <label>BOLLINGER RANGE</label>
+                            <strong id="bollinger">—</strong>
+                        </div>
+                    </div>
+                </article>
 
-                {{ '%.0f'|format(result.rsi14) }}
-
-              {% else %}
-
-                -
-
-              {% endif %}
-
-            </span>
-
-          </div>
-
-        </div>
-
-
-        <!-- News -->
-        <div class="panel">
-
-          <h2>
-            News and sentiment
-          </h2>
-
-
-          {% if result.news %}
-
-            {% for a in result.news %}
-
-            <div class="news-item">
-
-              <div class="news-title">
-                {{ a.title }}
-              </div>
-
-
-              <div class="news-meta">
-
-                <span>
-                  {{ a.source }}
-                </span>
-
-
-                <span class="tag {{ a.tag }}">
-                  {{ a.tag }}
-                </span>
-
-              </div>
-
+                <article class="panel">
+                    <div class="panel-head">
+                        <div>
+                            <div class="eyebrow">MARKET INTELLIGENCE</div>
+                            <h2>Signal matrix</h2>
+                        </div>
+                    </div>
+                    <div class="signal-list">
+                        <div><span>Technical trend</span><b id="tech">—</b></div>
+                        <div><span>News sentiment</span><b id="sentiment">—</b></div>
+                        <div><span>RSI regime</span><b id="rsi-regime">—</b></div>
+                    </div>
+                    <h3>Latest headlines</h3>
+                    <div id="news" class="news-list">
+                        <p class="muted">Load an instrument to see headlines.</p>
+                    </div>
+                </article>
             </div>
+        </section>
 
-            {% endfor %}
-
-
-          {% else %}
-
-            <div class="empty">
-
-              {% if has_news_key %}
-
-                No recent articles found.
-
-              {% else %}
-
-                Set MARKETAUX_KEY to see news here.
-
-              {% endif %}
-
+        <!-- PORTFOLIO TAB -->
+        <section id="tab-portfolio" class="tab-content hidden">
+            <div class="page-head">
+                <div>
+                    <div class="eyebrow">RISK / CAPITAL</div>
+                    <h1>Portfolio</h1>
+                    <p class="muted">Record trades and track net positions and cost basis.</p>
+                </div>
             </div>
-
-          {% endif %}
-
-        </div>
-
-      </div>
-
-
-      <!-- Chart data -->
-      {% if result.chart %}
-
-      <script id="chart-data" type="application/json">
-        {{ result.chart | tojson }}
-      </script>
-
-      {% endif %}
-
-
-    {% endif %}
-
-
-    <!-- Footer -->
-    <div class="footer">
-
-      This signal is a simple two-factor rule
-      (SMA20/SMA50 crossover plus RSI,
-      blended with average news sentiment).
-
-      It is not a proven trading edge, not
-      financial advice, and it has not been
-      backtested for you.
-
-      Data comes from the Twelve Data and
-      MarketAux free tiers and is subject to
-      their own rate limits and accuracy.
-
-    </div>
-
-  </div>
-
-
-  <!-- JavaScript -->
-  <script>
-    document.addEventListener("DOMContentLoaded", function () {
-
-      /*
-       * RSI indicator
-       *
-       * We keep the Jinja value in a data attribute
-       * so VS Code does not try to parse Jinja as CSS.
-       */
-      const rsiFill = document.getElementById("rsiFill");
-
-      if (rsiFill) {
-        const rsiValue = parseFloat(
-          rsiFill.getAttribute("data-rsi")
-        );
-
-        if (!Number.isNaN(rsiValue)) {
-          const safeRsi = Math.max(
-            0,
-            Math.min(100, rsiValue)
-          );
-
-          rsiFill.style.left = safeRsi + "%";
-        }
-      }
-
-
-      /*
-       * Price chart
-       */
-      const chartCanvas = document.getElementById("priceChart");
-      const chartDataElement = document.getElementById("chart-data");
-
-      if (!chartCanvas || !chartDataElement) {
-        return;
-      }
-
-
-      let chartData;
-
-      try {
-
-        chartData = JSON.parse(
-          chartDataElement.textContent
-        );
-
-      } catch (error) {
-
-        console.error(
-          "Unable to read chart data:",
-          error
-        );
-
-        return;
-      }
-
-
-      if (!Array.isArray(chartData)) {
-        console.error(
-          "Chart data is not an array."
-        );
-
-        return;
-      }
-
-
-      new Chart(chartCanvas, {
-
-        type: "line",
-
-        data: {
-
-          labels: chartData.map(function (d) {
-            return d.time;
-          }),
-
-          datasets: [
-
-            {
-              label: "Close",
-
-              data: chartData.map(function (d) {
-                return d.close;
-              }),
-
-              borderColor: "#D9A441",
-              borderWidth: 2,
-
-              pointRadius: 0,
-
-              tension: 0.2
-            },
-
-
-            {
-              label: "SMA20",
-
-              data: chartData.map(function (d) {
-                return d.sma20;
-              }),
-
-              borderColor: "#5C8A66",
-              borderWidth: 1.5,
-
-              pointRadius: 0,
-
-              tension: 0.2
-            },
-
-
-            {
-              label: "SMA50",
-
-              data: chartData.map(function (d) {
-                return d.sma50;
-              }),
-
-              borderColor: "#B5493C",
-              borderWidth: 1.5,
-
-              pointRadius: 0,
-
-              tension: 0.2
-            }
-
-          ]
-        },
-
-
-        options: {
-
-          responsive: true,
-
-          maintainAspectRatio: false,
-
-
-          plugins: {
-
-            legend: {
-
-              labels: {
-
-                color: "#E8E6E1",
-
-                boxWidth: 12,
-
-                font: {
-                  size: 11
-                }
-
-              }
-
-            }
-
-          },
-
-
-          scales: {
-
-            x: {
-
-              ticks: {
-
-                color: "#9A9691",
-
-                font: {
-                  size: 10
-                },
-
-                maxTicksLimit: 8
-
-              },
-
-              grid: {
-                color: "#2B2F33"
-              }
-
-            },
-
-
-            y: {
-
-              ticks: {
-
-                color: "#9A9691",
-
-                font: {
-                  size: 10
-                }
-
-              },
-
-              grid: {
-                color: "#2B2F33"
-              }
-
-            }
-
-          }
-
-        }
-
-      });
-
-    });
-  </script>
-
+            <div class="panel">
+                <h2>Record transaction</h2>
+                <div class="form-row">
+                    <input id="tx-symbol" placeholder="Symbol e.g. AAPL">
+                    <select id="tx-side">
+                        <option>BUY</option>
+                        <option>SELL</option>
+                    </select>
+                    <input id="tx-qty" type="number" min="0.000001" step="any" placeholder="Quantity">
+                    <input id="tx-price" type="number" min="0.000001" step="any" placeholder="Execution price">
+                    <button id="add-tx">ADD TRADE</button>
+                </div>
+            </div>
+            <div class="panel">
+                <div class="panel-head">
+                    <h2>Open positions</h2>
+                    <button id="refresh-portfolio">REFRESH</button>
+                </div>
+                <div id="positions" class="table-wrap">No transactions recorded.</div>
+                <h2>Transaction history</h2>
+                <div id="transactions" class="table-wrap"></div>
+            </div>
+        </section>
+
+        <!-- WATCHLIST TAB -->
+        <section id="tab-watchlist" class="tab-content hidden">
+            <div class="page-head">
+                <div>
+                    <div class="eyebrow">MONITORING</div>
+                    <h1>Watchlist & alerts</h1>
+                    <p class="muted">Save symbols and define threshold alerts. Alerts are evaluated when a quote is requested.</p>
+                </div>
+            </div>
+            <div class="panel">
+                <h2>Add to watchlist</h2>
+                <div class="form-row">
+                    <input id="watch-symbol" placeholder="EUR/USD, AAPL, SPY">
+                    <button id="add-watch">ADD SYMBOL</button>
+                </div>
+                <div id="watch-items" class="watch-items"></div>
+            </div>
+            <div class="panel">
+                <h2>Create price alert</h2>
+                <div class="form-row">
+                    <input id="alert-symbol" placeholder="Symbol">
+                    <select id="alert-condition">
+                        <option>ABOVE</option>
+                        <option>BELOW</option>
+                    </select>
+                    <input id="alert-target" type="number" step="any" placeholder="Target price">
+                    <button id="add-alert">CREATE ALERT</button>
+                </div>
+                <div id="alerts"></div>
+            </div>
+        </section>
+
+        <!-- CALENDAR TAB -->
+        <section id="tab-calendar" class="tab-content hidden">
+            <div class="page-head">
+                <div>
+                    <div class="eyebrow">MACRO / EVENTS</div>
+                    <h1>Economic calendar</h1>
+                    <p class="muted">Upcoming macroeconomic releases from Finnhub, subject to API plan and coverage.</p>
+                </div>
+                <button id="load-calendar">REFRESH CALENDAR</button>
+            </div>
+            <div class="panel">
+                <div id="calendar-events" class="table-wrap">Calendar has not been loaded.</div>
+            </div>
+        </section>
+
+        <footer>
+            <span>MARKETDESK</span>
+            <span>External feeds: Twelve Data · Marketaux · Finnhub</span>
+            <span>Independent software · Not investment advice</span>
+        </footer>
+    </main>
+
+    <div id="toast" class="toast hidden"></div>
+    <script>window.CONFIG={refreshSeconds:{{refresh_seconds}}};</script>
+    <script src="{{url_for('static',filename='app.js')}}"></script>
 </body>
 </html>
