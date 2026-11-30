@@ -1,136 +1,189 @@
-Forex Dashboard
+MarketDesk — Multi-Asset Financial Workstation
 
 Author: Mohammad Raziq Mohammad Arshad Shaikh
 
-A small Flask web app that shows a simple BUY / SELL / HOLD signal for a forex pair. It pulls recent price data from Twelve Data, calculates a few technical indicators, optionally blends in news sentiment from MarketAux, and shows the result on a single page.
+MarketDesk is a self-hosted, Bloomberg Terminal-inspired web application built with Flask, SQLite, HTML, CSS, and JavaScript. It brings seven workstation modules into one interface.
 
-1.	Overview
+This is an independent project, not Bloomberg Terminal and not affiliated with Bloomberg L.P. Market data, coverage, latency, and API limits depend on your provider subscriptions. The application is not investment advice and does not execute trades.
 
-The app is meant to give a quick, plain-language read on a currency pair without hiding how the call was made. Every number that feeds the signal is shown on the page, so you can see exactly why it says BUY, SELL or HOLD.
-It is a single-page tool: pick a pair, the page reloads, and you see the current price, a chart, the indicators, the news (if enabled), and the combined signal with 20-pip buy and sell targets.
 
-2.	Objectives
+1. Seven modules
 
-        •	Provide a simple, transparent trading signal instead of a black box.
-        •	Keep the code small enough to read and modify in one sitting.
-        •	Work with only free API tiers.
-        •	Show the reasoning behind every signal on the page itself.
-        •	Serve as a starting point, not a finished trading system.
+    • Portfolio management — user accounts, recorded BUY/SELL transactions, net positions, and average cost basis.
+    
+    • Equities and indices — enter supported ticker symbols (for example `AAPL`, `MSFT`, `SPY`, or supported index symbols) through the Twelve Data symbol API. Availability depends on your plan and symbol format.
+    
+    • Advanced charts — OHLC candlesticks, SMA 20/50 overlays, RSI 14, MACD, and Bollinger Band levels.
+    
+    • Economic calendar — upcoming events via Finnhub's economic calendar endpoint.
+    
+    • Command interface — keyboard commands: `EURUSD`, `GBPUSD`, `USDJPY`, `AAPL`, `SPY`, `NEWS`, `PORT`, `CAL`, `WATCH`, `HELP`.
+    
+    • Watchlists and alerts — per-user saved symbols and ABOVE/BELOW price thresholds.
+    
+    • Persistent backend — SQLite storage for accounts, trades, watchlists, and alerts; password hashes rather than plaintext passwords.
 
-3.	What It Does
 
-        •	Fetches the last 60 15-minute candles for the selected pair.
-        •	Calculates SMA20, SMA50 and RSI14 from those candles.
-        •	If a MarketAux key is set, fetches recent news and averages sentiment.
-        •	Combines the technical and news sides into one BUY / SELL / HOLD call.
-        •	Shows 20-pip buy and sell targets from the current price.
-        •	Draws a price, SMA20 and SMA50 line chart.
+2. Requirements
 
-4.	Key Features
+    - Python 3.10+
+    - Twelve Data API key for market quotes/candles
+    - Optional Marketaux API key for news
+    - Optional Finnhub API key for the economic calendar
 
-        •	Eight major forex pairs, selectable from a dropdown.
-        •	15-minute timeframe.
-        •	SMA20, SMA50 and RSI14 indicators.
-        •	Optional news sentiment panel via MarketAux.
-        •	Combined signal with the technical and news reasoning shown below it.
-        •	20-pip buy and sell targets calculated from the current price.
-        •	Line chart of price, SMA20 and SMA50.
-        •	API keys stored in a local .env file, never committed to git.
+Your API subscription must permit the symbols, endpoints, and intervals you request. Index symbol notation varies by provider. A ticker typed into the terminal is sent to Twelve Data; it is not guaranteed to be available on every plan.
 
-5.	How It Works
-        1.	You pick a pair from the dropdown and the page reloads with that pair.
-        2.	app.py reads your API keys from the .env file.
-        3.	forex.py fetches 15-minute candles from Twelve Data.
-        4.	It calculates SMA20, SMA50 and RSI14 from the closing prices.
-        5.	If a MarketAux key is present, it fetches recent news and averages the sentiment scores across all tagged entities.
-        6.	The technical side and the news side are each labelled bullish, bearish or neutral.
-        7.	The two are combined into a single BUY / SELL / HOLD call.
-        8.	The result is passed to the HTML template and rendered on the page.
-6.	Signal Rules
 
-    Technical:
-        •	Bullish if SMA20 is above SMA50 and RSI14 is below 70 (or RSI is unavailable).
-        •	Bearish if SMA20 is below SMA50 and RSI14 is above 30 (or RSI is unavailable).
-        •	Neutral otherwise.
+3. Installation
 
-    News (only when a MarketAux key is set):
-        •	Bullish if average sentiment is above 0.15.
-        •	Bearish if average sentiment is below -0.15.
-        •	Neutral otherwise.
+  python -m venv .venv
 
-    Combined:
-        •	BUY if technical is bullish and news is not bearish.
-        •	SELL if technical is bearish and news is not bullish.
-        •	HOLD otherwise.
 
-7.	Project Structure
+    Activate it:
+    - macOS / Linux
+    source .venv/bin/activate
 
-    Forex-dashboard
+    - Windows PowerShell
+    .venv\Scripts\Activate.ps1
+    
+
+  Install:
+
+    pip install -r requirements.txt
+
+
+    Create your environment file:
+
+      - macOS / Linux
+      cp .env.example .env
+
+      - Windows PowerShell
+      Copy-Item .env.example .env
+
+    Edit `.env`:
+
+    ```dotenv
+    TWELVE_DATA_KEY=your_real_twelve_data_key
+    MARKETAUX_KEY=your_real_marketaux_key
+    FINNHUB_API_KEY=your_real_finnhub_key
+    SECRET_KEY=use-a-long-random-secret
+    REFRESH_SECONDS=60
+    FLASK_DEBUG=0
+    ```
+
+
+  Run:
+
+    python app.py
+    
+
+  Open [http://127.0.0.1:5000], create an account, and sign in. The SQLite database is created automatically.
+
+
+4. Command bar
+
+    - `EURUSD` — opens EUR/USD
+    - `GBPUSD` — opens GBP/USD
+    - `USDJPY` — opens USD/JPY
+    - `AAPL`, `MSFT`, `SPY` — requests that symbol from Twelve Data
+    - `PORT` — portfolio
+    - `CAL` — economic calendar
+    - `WATCH` — watchlist and alerts
+    - `NEWS` — scrolls to the news panel
+    - `HELP` — lists commands
+
+    The command bar is an instrument/module launcher, not a full Bloomberg proprietary command language.
+
+
+5. Portfolio
+
+  Record a BUY or SELL with quantity and execution price. Position quantity and average cost are calculated from the transaction ledger. This is a simple average-cost view; it does not calculate tax lots, realized P&L, FX conversion, dividends, corporate actions, or live mark-to-market valuation. No orders are routed to a broker.
+
+
+6. Alerts
+
+  Alerts are evaluated when the corresponding instrument is requested from the market endpoint. They are stored and marked triggered in the database, but this initial version does not run a background polling worker, send email/SMS/push notifications, or guarantee continuous monitoring while the browser is closed.
+
+
+7. Charts
+
+  Candlestick OHLC data and technical overlays use provider candles. MACD and RSI are calculated from the returned history. The chart currently renders OHLC candles and SMA overlays; MACD values and Bollinger levels are shown in the indicator panel. It is not a full charting package.
+
+
+8. API endpoints
+
+    All account-specific endpoints require a signed-in session.
+
+    | Method  | Path                                     | Purpose |
+    
+    | GET     | `/api/health`                            | Provider-key configuration status |
+    | GET     | `/api/market?symbol=AAPL&interval=15min` | Candles, indicators, news, heuristic signal |
+    | GET     | `/api/calendar`                          | Economic calendar |
+    | GET     | `/api/portfolio`                         | Positions and transaction history |
+    | POST    | `/api/transactions`                      | Record BUY/SELL trade |
+    | GET     | `/api/watchlist`                         | List saved symbols |
+    | POST    | `/api/watchlist`                         | Add a symbol |
+    | DELETE  | `/api/watchlist/<symbol>`                | Remove a symbol |
+    | GET     | `/api/alerts`                            | List price alerts |
+    | POST    | `/api/alerts`                            | Create ABOVE/BELOW alert |
+    | DELETE  | `/api/alerts/<id>`                       | Delete alert |
+
+    Example transaction body:
+
+    json
+    {
+      "symbol": "AAPL",
+      "side": "BUY",
+      "quantity": 10,
+      "price": 190.25
+    }
+
+
+9. Security and production notes
+
+    - Set a strong, unique `SECRET_KEY`; do not use the development fallback.
+    - Keep `.env` out of source control.
+    - Use HTTPS and secure cookie settings behind a trusted reverse proxy.
+    - Add CSRF protection before public deployment. This starter uses same-site session cookies but does not yet include a CSRF token framework.
+    - Use a production WSGI server; do not expose Flask's development server.
+    - SQLite is suitable for a small single-instance deployment. Consider PostgreSQL for concurrent or larger deployments.
+    - Add rate limiting, API response caching, audit logging, backups, monitoring, and background alert evaluation before production use.
+    - Consider stronger account policies, password reset, email verification, session expiry, and multi-factor authentication for a public service.
+
+    Example production command:
+
+    gunicorn --workers 2 --bind 0.0.0.0:8000 app:app
+    
+
+10. Known limitations
+
+    - No broker connection, order execution, market depth, options chain, fixed-income analytics, or Bloomberg messaging.
+    - No guaranteed real-time quotes; provider feeds may be delayed or plan-limited.
+    - Marketaux sentiment may be absent for instruments or articles.
+    - Finnhub calendar availability depends on the API plan and endpoint access.
+    - Alerts are evaluated on quote requests, not continuously in the background.
+    - Portfolio P&L is not yet a full accounting ledger or live valuation engine.
+
+
+11. Project structure
+
+    marketdesk_pro/
+    ├── app.py
     |
-    |__ app.py (Flask routes)
+    ├── marketdata.py
     |
-    |__ forex.py (API calls and indicator calculations)
+    ├── requirements.txt
     |
-    |__ templates/
-    |           |__ index.html (The page)
+    ├── .env.example
     |
-    |__ requirements.txt (Dependencies)
+    ├── .gitignore
     |
-    |__ .env.example (Example environment file)
+    ├── README.md
     |
-    |__ .gitignore
+    ├── templates/
+    │   ├── auth.html
+    │   └── index.html
     |
-    |__ README.md
-
-8.	Requirements
-
-        •	Python 3.9 or newer
-        •	A free Twelve Data API key: https://twelvedata.com/register
-        •	A free MarketAux API key: https://www.marketaux.com
-
-9.	 How To Run
-
-    Clone the repository:
-        git clone https://github.com/<your-username>/forex-dashboard.git
-        cd forex-dashboard
-
-    Create and activate a virtual environment:
-        python -m venv venv
-        source venv/bin/activate # Windows: venv\Scripts\activate
-
-    Install dependencies:
-        pip install -r requirements.txt
-
-    Copy the example environment file and add your keys:
-        cp .env.example .env
-
-    Then edit .env:
-        TWELVE_DATA_KEY=your_key_here
-        MARKETAUX_KEY=your_key_here
-    MARKETAUX_KEY is optional. Without it the news panel stays empty and the signal uses only the technical side.
-
-    Start the app:
-        python app.py
-
-    Open http://127.0.0.1:5000 in a browser.
-
-10.	Notes
-
-        •	The Twelve Data free tier is roughly 800 requests per day and 8 per minute. Avoid refreshing too quickly.
-        •	The signal is a simple rule, not a tested trading strategy. It is not financial advice.
-        •	Built and tested against the free tiers of both providers. If a provider changes its response format, a small fix may be needed.
-
-11.	Future Improvements
-
-        •	Add more timeframes (1h, 4h, 1d).
-        •	Add more pairs.
-        •	Cache API responses to reduce request usage.
-        •	Add a simple backtest of the signal on historical data.
-        •	Add a second technical indicator (for example MACD).
-        •	Let the user save API keys through a settings page instead of .env.
-        •	Add unit tests for the indicator calculations.
-        •	Add a Dockerfile for easier setup.
-
-
-12. Results
-    'results' folder contains all screenshots taken on 4th October 2026 live market at 11:12 am (Irish time).
+    └── static/
+        ├── app.js
+        └── style.css
