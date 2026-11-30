@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>MarketDesk account</title>
+    <link rel="stylesheet" href="{{url_for('static',filename='style.css')}}">
+</head>
+<body class="auth-body">
+    <form class="auth-card" method="post">
+        <div class="brand">
+            <span class="brand-mark">M</span> MARKET<span class="accent">DESK</span>
+        </div>
+        <h1>{{'Create account' if mode=='register' else 'Sign in'}}</h1>
+        <p class="muted">Personal financial workstation</p>
+
+        {% with messages=get_flashed_messages() %}
+            {% for m in messages %}
+                <div class="notice">{{m}}</div>
+            {% endfor %}
+        {% endwith %}
+
+        <label>USERNAME</label>
+        <input name="username" required autocomplete="username">
+
+        <label>PASSWORD</label>
+        <input type="password" name="password" required autocomplete="{{'new-password' if mode=='register' else 'current-password'}}">
+
+        <button class="wide">{{'CREATE ACCOUNT' if mode=='register' else 'SIGN IN'}}</button>
+
+        <p class="muted">
+            {% if mode=='register' %}
+                Already registered? <a href="/login">Sign in</a>
+            {% else %}
+                New here? <a href="/register">Create account</a>
+            {% endif %}
+        </p>
+    </form>
+</body>
+</html>
