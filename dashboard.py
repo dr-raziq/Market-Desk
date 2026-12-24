@@ -1,47 +1,49 @@
-from html import escape
+"""Portable, self-refreshing HTML report. All assets are local."""
 import json
+
 
 def render(summary, daily, values, stats, run):
     latest = daily[daily.date==daily.date.max()].sort_values("value",ascending=False)
     first, last = values.iloc[0], values.iloc[-1]
-    def delta(n, spec):
-        return f'<span class="{"up" if n>=0 else "down"}">{n:{spec}}</span>'
-    cards = [("Portfolio value",f"${last:,.2f}"),
-             ("Period P&L",delta(last-first,"+,.2f")),
-             ("Price return",delta(last/first-1,"+.2%")),
-             ("Max drawdown",delta(stats["drawdown"],".2%"))]
-    metrics = "".join(f"<section>{label}<b>{number}</b></section>" for label,number in cards)
-    rows = ""
-    for r in latest.itertuples():
-        rows += f"""<tr><td><strong>{escape(r.symbol)}</strong> {escape(r.asset)}</td>
-        <td>{r.close:,.2f}</td><td>{delta(r.change,'+.2%')}</td><td>{r.value:,.2f}</td>
-        <td>{r.value/last:.1%}</td><td>{'Review' if r.alert else '—'}</td></tr>"""
     monthly = summary.groupby("month").agg({"pnl":"sum","alerts":"sum"})
-    limit = max(monthly.pnl.abs().max(),1)
-    bars = ""
-    for m,r in monthly.iterrows():
-        w = abs(r.pnl)/limit*49
-        style = f"left:{50-w if r.pnl<0 else 50}%;width:{w}%;background:{'#c4513c' if r.pnl<0 else '#00786b'}"
-        bars += f'<div class="bar"><span>{m}</span><div class="track"><i style="{style}"></i></div>{delta(r.pnl,"+,.0f")}</div>'
-    data = json.dumps([[d,round(v,2)] for d,v in values.items()])
-    body = f"""<header><div><small>MARKETDESK &nbsp; / &nbsp; PORTFOLIO MI</small>
+    snapshot = {
+        "fetched": run[0], "interval": run[1], "market": run[2],
+        "points": [[d, round(v, 2)] for d, v in values.items()],
+        "value": f"${last:,.2f}", "pnl": f"{last-first:+,.2f}",
+        "returnPct": f"{last/first-1:+.2%}", "drawdown": f"{stats['drawdown']:.2%}",
+        "vol": f"{stats['vol']:.2%}", "tail": f"{stats['tail']:.2%}",
+        "alerts": int(monthly.alerts.sum()),
+        "months": [{"month": m, "pnl": v, "label": f"{v:+,.0f}"}
+                   for m, v in monthly.pnl.items()],
+        "positions": [
+            {"symbol": r.symbol, "asset": r.asset, "price": f"{r.close:,.2f}",
+             "change": f"{r.change:+.2%}", "value": f"{r.value:,.2f}",
+             "weight": f"{r.value/last:.1%}", "alert": bool(r.alert)}
+            for r in latest.itertuples()
+        ],
+    }
+    payload = "window.marketDesk = " + json.dumps(snapshot, allow_nan=False) + ";\n"
+    return STYLE + BODY + SCRIPT, payload
+
+
+BODY = """<header><div><small>MARKETDESK &nbsp; / &nbsp; PORTFOLIO MI</small>
     <h1>Portfolio review</h1>Illustrative holdings · USD · Twelve Data</div>
-    <div>Market {'date' if run[1]=='1day' else 'bar start (ET)'} <strong>{run[2]}</strong><br>
-    Last successful fetch {run[0][:16].replace('T',' ')} UTC<br><span id="age"></span></div></header>
-    <div class="metrics">{metrics}</div>
+    <div>Market <span id="kind"></span> <strong id="market"></strong><br>
+    Last successful fetch <span id="fetchTime"></span> UTC<br><span id="age"></span></div></header>
+    <div class="metrics"></div>
     <main><article><h2>Portfolio value <small>USD</small></h2>
-    <p>{values.index[0]} to {values.index[-1]} &nbsp; · &nbsp; <strong id="tip"></strong></p>
+    <p><span id="range"></span> &nbsp; · &nbsp; <strong id="tip"></strong></p>
     <svg id="plot" viewBox="0 0 680 250" role="img" aria-label="Portfolio value over time"></svg>
-    <p>Daily volatility <strong>{stats['vol']:.2%}</strong> &nbsp; / &nbsp; 5th percentile return <strong>{stats['tail']:.2%}</strong></p></article>
-    <article><h2>Monthly P&L <small>USD</small></h2>{bars}</article></main>
+    <p>Daily volatility <strong id="vol"></strong> &nbsp; / &nbsp; 5th percentile return <strong id="tail"></strong></p></article>
+    <article><h2>Monthly P&L <small>USD</small></h2><div id="bars"></div></article></main>
     <article><h2>Holdings <small>Latest common observation</small></h2>
     <table><thead><tr><th>Fund</th><th>Price</th><th>Daily move</th><th>Value</th><th>Weight</th><th>Alert</th></tr></thead>
-    <tbody>{rows}</tbody></table>
-    <p>{int(monthly.alerts.sum())} daily alerts in the period. Review means the absolute move reached the asset limit.</p></article>
+    <tbody></tbody></table>
+    <p><span id="alerts"></span> daily alerts in the period. Review means the absolute move reached the asset limit.</p></article>
     <footer>Fixed quantities · Price changes only · The latest session may be provisional.
     This page reloads every minute. Run marketdesk.py --watch to fetch updates.</footer>
-    <script>const pts={data},fetched={json.dumps(run[0])};</script>"""
-    return STYLE + body + SCRIPT
+    <script src="data/dashboard-data.js"></script>"""
+
 
 STYLE = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="refresh" content="60"><title>MarketDesk | Portfolio review</title>
@@ -60,6 +62,59 @@ svg{width:100%;margin-top:10px}table{width:100%;border-collapse:collapse;white-s
 </style><body>"""
 SCRIPT = """
 <script>
+const data=window.marketDesk;
+if (!data) {
+  document.querySelector('#age').textContent='Missing data/dashboard-data.js. Run python marketdesk.py --offline.';
+} else {
+const {points:pts,fetched}=data;
+const text=(id,value)=>document.getElementById(id).textContent=value;
+text('kind',data.interval==='1day'?'date':'bar start (ET)');
+text('market',data.market);
+text('fetchTime',fetched.slice(0,16).replace('T',' '));
+text('range',pts[0][0]+' to '+pts.at(-1)[0]);
+for(const id of ['vol','tail','alerts']) text(id,data[id]);
+
+function add(parent,tag,value,cls){
+  const node=document.createElement(tag);
+  if(value!==undefined) node.textContent=value;
+  if(cls) node.className=cls;
+  parent.appendChild(node);
+  return node;
+}
+function delta(parent,value){
+  add(parent,'span',value,value.startsWith('-')?'down':'up');
+}
+const metrics=document.querySelector('.metrics');
+for(const [title,value] of [['Portfolio value',data.value],['Period P&L',data.pnl],
+                           ['Price return',data.returnPct],['Max drawdown',data.drawdown]]){
+  const b=add(add(metrics,'section',title),'b');
+  if(title==='Portfolio value') b.textContent=value;
+  else delta(b,value);
+}
+
+const limit=Math.max(1,...data.months.map(m=>Math.abs(m.pnl)));
+for(const {month,pnl,label} of data.months){
+  const bar=add(document.getElementById('bars'),'div','','bar');
+  add(bar,'span',month);
+  const mark=add(add(bar,'div','','track'),'i');
+  const width=Math.abs(pnl)/limit*49;
+  mark.style.left=(pnl<0?50-width:50)+'%';
+  mark.style.width=width+'%';
+  mark.style.background=pnl<0?'#c4513c':'#00786b';
+  delta(bar,label);
+}
+const tbody=document.querySelector('tbody');
+for(const r of data.positions){
+  const row=add(tbody,'tr'),fund=add(row,'td');
+  add(fund,'strong',r.symbol);
+  fund.append(' '+r.asset);
+  add(row,'td',r.price);
+  delta(add(row,'td'),r.change);
+  add(row,'td',r.value);
+  add(row,'td',r.weight);
+  add(row,'td',r.alert?'Review':'—');
+}
+
 const age=Math.max(0,Math.floor((Date.now()-Date.parse(fetched))/60000));
 document.querySelector('#age').textContent=age+' min since fetch · '+(age>30?'Check market hours and updater':'Check market timestamp for delays');
 const svg=document.querySelector('#plot'),v=pts.map(p=>p[1]),lo=Math.min(...v),hi=Math.max(...v);
@@ -73,4 +128,5 @@ svg.innerHTML=markup+'<polyline fill="none" stroke="#00786b" stroke-width="2.4" 
 function show(i){let c=svg.querySelector('circle');c.setAttribute('cx',x(i));c.setAttribute('cy',y(v[i]));document.querySelector('#tip').textContent=pts[i][0]+'  $'+v[i].toLocaleString('en-US',{minimumFractionDigits:2})}
 svg.onpointermove=e=>show(Math.min(v.length-1,Math.max(0,Math.round(((e.clientX-svg.getBoundingClientRect().left)*680/svg.clientWidth-76)/590*(v.length-1)))));
 show(v.length-1)
+}
 </script></body></html>"""
